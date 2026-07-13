@@ -50,15 +50,27 @@ export async function POST(req: Request) {
     await connectDB();
 
     const products = rows.map((row: any) => ({
-      category: row.category,
-      brand: row.brand,
-      name: row.name,
-      specs: row.specs || "",
-      mrp: Number(row.mrp),
-      shopPrice: Number(row.shopPrice),
-      offerPrice: Number(row.offerPrice || 0),
-      stock: row.stock || "Available",
-    }));
+  category: row.category,
+  brand: row.brand,
+  name: row.name,
+
+  ram: row.ram || "",
+  storage: row.storage || "",
+  processor: row.processor || "",
+  display: row.display || "",
+  rearCamera: row.rearCamera || "",
+  frontCamera: row.frontCamera || "",
+  battery: row.battery || "",
+  charging: row.charging || "",
+  os: row.os || "",
+  colors: row.colors || "",
+
+  mrp: Number(row.mrp || 0),
+  shopPrice: Number(row.shopPrice || 0),
+  offerPrice: Number(row.offerPrice || 0),
+
+  stock: row.stock || "Available",
+}));
 
     await Product.insertMany(products);
 

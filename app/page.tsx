@@ -73,34 +73,100 @@ export default function Home() {
   }
 
   const filteredProducts = useMemo(() => {
-    const keywords = search
+  let query = search.toLowerCase().trim();
+
+  let minPrice = 0;
+  let maxPrice = Number.MAX_SAFE_INTEGER;
+
+  // under 20000 / below 20000
+  const under = query.match(/(under|below)\s*(\d+)k?/);
+
+  if (under) {
+    maxPrice = Number(under[2]);
+
+    if (query.includes("k")) {
+      maxPrice *= 1000;
+    }
+
+    query = query.replace(under[0], "").trim();
+  }
+
+  // above 20000
+  const above = query.match(/above\s*(\d+)k?/);
+
+  if (above) {
+    minPrice = Number(above[1]);
+
+    if (query.includes("k")) {
+      minPrice *= 1000;
+    }
+
+    query = query.replace(above[0], "").trim();
+  }
+
+  // 15000-25000
+  const range = query.match(/(\d+)\s*-\s*(\d+)/);
+
+  if (range) {
+    minPrice = Number(range[1]);
+    maxPrice = Number(range[2]);
+
+    query = query.replace(range[0], "").trim();
+  }
+
+  // 20k
+  const onlyK = query.match(/^(\d+)k$/);
+
+  if (onlyK) {
+    const price = Number(onlyK[1]) * 1000;
+    minPrice = price - 3000;
+    maxPrice = price + 3000;
+
+    query = "";
+  }
+
+  const keywords = query
+    .replace(/(\d+)\s*gb/g, "$1gb")
+    .split(/\s+/)
+    .filter(Boolean);
+
+  return products.filter((product) => {
+    const searchable = [
+      product.category,
+      product.brand,
+      product.name,
+
+      (product.ram || "").replace(/\s/g, ""),
+      (product.storage || "").replace(/\s/g, ""),
+
+      product.processor || "",
+product.display || "",
+product.rearCamera || "",
+product.frontCamera || "",
+      (product.battery || "").replace(/\s/g, ""),
+(product.charging || "").replace(/\s/g, ""),
+     product.os || "",
+product.colors || "",
+      product.stock,
+    ]
+      .join(" ")
       .toLowerCase()
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
+      .replace(/\s/g, "");
 
-    return products.filter((product) => {
-      const searchableText = [
-        product.category,
-        product.brand,
-        product.name,
-        product.specs,
-        product.productCode,
-        product.stock,
-      ]
-        .join(" ")
-        .toLowerCase();
+    const keywordMatch = keywords.every((k) =>
+      searchable.includes(k.replace(/\s/g, ""))
+    );
 
-      const matchesSearch = keywords.every((keyword) =>
-        searchableText.includes(keyword)
-      );
+    const categoryMatch =
+      category === "All" || product.category === category;
 
-      const matchesCategory =
-        category === "All" || product.category === category;
+    const priceMatch =
+      product.mrp >= minPrice &&
+      product.mrp <= maxPrice;
 
-      return matchesSearch && matchesCategory;
-    });
-  }, [products, search, category]);
+    return keywordMatch && categoryMatch && priceMatch;
+  });
+}, [products, search, category]);
 
   async function handleSave(product: Product) {
     if (editingProduct?._id) {
@@ -130,6 +196,27 @@ export default function Home() {
 
     router.replace("/login");
   }
+
+  async function handleDeleteAll() {
+  const ok = confirm(
+    "Delete ALL products? This cannot be undone."
+  );
+
+  if (!ok) return;
+
+  const res = await fetch("/api/products/delete-all", {
+    method: "DELETE",
+  });
+
+  if (!res.ok) {
+    alert("Failed to delete products.");
+    return;
+  }
+
+  await loadProducts();
+
+  alert("All products deleted.");
+}
 
   if (loading) {
     return (
@@ -199,6 +286,14 @@ export default function Home() {
 </button>
 
             <ExcelImport onImported={loadProducts} />
+
+            <button
+  onClick={handleDeleteAll}
+  className="rounded-xl bg-red-600 px-4 py-3 font-bold"
+>
+  Delete All
+</button>
+
           </div>
         )}
 
